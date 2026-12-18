@@ -283,7 +283,7 @@ class Antenna implements Comparable<Antenna> {
         // But we have to check, so antennas with gaps can be 'repaired' to extend their
         // range to their full tip
         int newTipY = placedY;
-        while(world.getBlockTypeIdAt(x, newTipY, z) == AntennaConf.fixedAntennaMaterial.getId()) {
+        while(world.getBlockAt(x, newTipY, z).getType() == AntennaConf.fixedAntennaMaterial) {
             newTipY += 1;
         }
 
@@ -418,9 +418,9 @@ class Antenna implements Comparable<Antenna> {
 
     // Receive signals from mobile radio held by player
     static public void receiveSignalsAtPlayer(Player player) {
-        ItemStack item = player.getItemInHand();
+        ItemStack item = player.getInventory().getItemInMainHand();
 
-        if (item == null || item.getTypeId() != AntennaConf.mobileRadioItem && AntennaPlayerListener.playerRadioEnabled(player)) {
+        if (item == null || item.getType() != AntennaConf.mobileRadioItem && AntennaPlayerListener.playerRadioEnabled(player)) {
             // Compass = mobile radio
             return;
         }
@@ -723,7 +723,7 @@ class AntennaBlockListener implements Listener {
 
             // Look down from the broken tip, to the first intact antenna/base piece
             int newTipY = destroyedY;
-            int pieceType;
+            Material pieceType;
             int x = block.getLocation().getBlockX();
             int z = block.getLocation().getBlockZ();
             // Nearly always, this will only execute once, but if the antenna changed 
@@ -733,15 +733,15 @@ class AntennaBlockListener implements Listener {
             do {
                 newTipY -= 1;
 
-                pieceType = world.getBlockTypeIdAt(x, newTipY, z);
+                pieceType = world.getBlockAt(x, newTipY, z).getType();
             } while(!AntennaConf.isFixedBaseMaterial(pieceType) &&
-                    pieceType != AntennaConf.fixedAntennaMaterial.getId() &&
-                    newTipY > 0);
+                    pieceType != AntennaConf.fixedAntennaMaterial &&
+                    newTipY > world.getMinHeight());
 
             ant.setTipY(newTipY);
             event.getPlayer().sendMessage("Shrunk antenna range to " + ant.getBroadcastRadius() + " m");
 
-        } else if (block.getType() == Material.WALL_SIGN || block.getType() == Material.SIGN_POST) {
+        } else if (Tag.SIGNS.isTagged(block.getType())) {
             Antenna ant = Antenna.getAntennaByAdjacent(block.getLocation());
             if (ant == null) {
                 return;
@@ -887,7 +887,7 @@ class AntennaPlayerListener implements Listener {
             }
 
             ant.receiveSignals(player);
-        } else if (block != null && block.getType() == Material.WALL_SIGN) {
+        } else if (block != null && Tag.WALL_SIGNS.isTagged(block.getType())) {
             for (int dx = -1; dx <= 1; dx += 1) {
                 for (int dz = -1; dz <= 1; dz += 1) {
                     Antenna ant = Antenna.getAntenna(block.getLocation().add(dx, 0, dz));
@@ -899,7 +899,7 @@ class AntennaPlayerListener implements Listener {
             }
 
             // TODO: and if click anywhere within antenna? maybe not unless holding compass
-        } else if (item != null && item.getTypeId() == AntennaConf.mobileRadioItem && AntennaPlayerListener.playerRadioEnabled(player)) {
+        } else if (item != null && item.getType() == AntennaConf.mobileRadioItem && AntennaPlayerListener.playerRadioEnabled(player)) {
             if (AntennaConf.mobileShiftTune) {
                 // hold Shift + click to tune
                 if (!player.isSneaking()) { 
@@ -944,7 +944,7 @@ class AntennaPlayerListener implements Listener {
         Player player = event.getPlayer();
         ItemStack item = player.getInventory().getItem(event.getNewSlot());
 
-        if (item != null && item.getTypeId() == AntennaConf.mobileRadioItem && AntennaPlayerListener.playerRadioEnabled(player)) {
+        if (item != null && item.getType() == AntennaConf.mobileRadioItem && AntennaPlayerListener.playerRadioEnabled(player)) {
             // TODO: this actually doesn't receive signals on change, since this method checks
             // the player's items in hand, and the event is called before they actually change -
             // but, I actually like this design better since the player has to wait to receive.
@@ -970,9 +970,9 @@ class ReceptionTask implements Runnable {
 
     public void run() {
         for (Player player: Bukkit.getOnlinePlayers()) {
-            ItemStack item = player.getItemInHand();
+            ItemStack item = player.getInventory().getItemInMainHand();
 
-            if (item != null && item.getTypeId() == AntennaConf.mobileRadioItem && AntennaPlayerListener.playerRadioEnabled(player)) {
+            if (item != null && item.getType() == AntennaConf.mobileRadioItem && AntennaPlayerListener.playerRadioEnabled(player)) {
                // if scan increase is enabled, increment scan # each scan 
                 if (AntennaConf.mobileScanBonusRadius != 0) {   
                     Integer scanBonusObject = AntennaPlayerListener.playerScanBonus.get(player.getUniqueId());
@@ -1024,7 +1024,7 @@ class AntennaConf {
     static boolean fixedDenyAddMessageBreak;
     static String fixedDenyAddMessageMessage;
 
-    static int mobileRadioItem;
+    static Material mobileRadioItem;
     static int mobileInitialRadius;
     static int mobileIncreaseRadius;
     static int mobileMaxRadius;
@@ -1111,7 +1111,9 @@ class AntennaConf {
         fixedUnpoweredNagMessage = plugin.getConfig().getString("fixedUnpoweredNagMessage", "Tip: remove and place this block near redstone current to build an antenna");
 
 
-        mobileRadioItem = plugin.getConfig().getInt("mobileRadioItem", Material.COMPASS.getId());
+        Object mri = plugin.getConfig().get("mobileRadioItem");
+        mobileRadioItem = (mri instanceof Number) ? Material.COMPASS : Material.matchMaterial(String.valueOf(mri == null ? "compass" : mri));
+        if (mobileRadioItem == null) mobileRadioItem = Material.COMPASS;
         mobileInitialRadius = plugin.getConfig().getInt("mobileInitialRadius", 0);
         mobileIncreaseRadius = plugin.getConfig().getInt("mobileIncreaseRadius", 10);
         mobileMaxRadius = plugin.getConfig().getInt("mobileMaxRadius", 10000);
@@ -1149,9 +1151,6 @@ class AntennaConf {
         return m == AntennaConf.fixedBaseMaterial || m == AntennaConf.fixedBaseRelayMaterial;
     }
 
-    static public boolean isFixedBaseMaterial(int id) {
-        return id == AntennaConf.fixedBaseMaterial.getId() || id == AntennaConf.fixedBaseRelayMaterial.getId();
-    }
    
     static private YamlConfiguration getAntennaConfig(Plugin plugin) {
         String filename = plugin.getDataFolder() + System.getProperty("file.separator") + "antennas.yml";

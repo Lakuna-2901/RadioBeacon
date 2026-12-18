@@ -147,3 +147,8 @@ Other plugins:
 * [RealisticChat](http://dev.bukkit.org/server-mods/realisticchat) - walkie-talkies
 
 ***[Fork me on GitHub](https://github.com/mushroomhostage/RadioBeacon)***
+
+
+## Lakuna revival (Paper 1.21.1)
+
+Fork of mushroomhostage/RadioBeacon (BSD-3-Clause), ported to Paper 1.21.1 / Java 21 as 1.2.6-lakuna.1. Build with `mvn package`. See CHANGELOG.md. Not yet visually verified with a real client.

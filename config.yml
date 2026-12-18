@@ -10,7 +10,7 @@ fixedBaseMinY: 0
 fixedBaseMaterial: iron_block
 #fixedBaseMaterial: jukebox
 fixedBaseRelayMaterial: gold_block
-fixedAntennaMaterial: iron_fence
+fixedAntennaMaterial: iron_bars
 #fixedRadiateFrom: base
 fixedRadiateFrom: tip
 fixedLightningAttractRadiusInitial: 3
@@ -32,7 +32,7 @@ fixedDenyAddMessageBreak: true
 fixedDenyAddMessageMessage: 'Sorry, you do not have permission to add transmission messages'
 #fixedDenyAddMessageMessage: ''
 
-mobileRadioItem: 345
+mobileRadioItem: compass
 mobileInitialRadius: 0
 mobileIncreaseRadius: 10
 mobileMaxRadius: 10000
